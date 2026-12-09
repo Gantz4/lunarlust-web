@@ -92,8 +92,10 @@ function codigoNuevo() {
 
 function catalogo() {
   return {
-    rango: C.RANGO_VENTA, beneficios: C.BENEFICIOS, tienda: C.TIENDA_KOFI,
-    pases: C.PASES.map(({ id, nombre, dias, precio, kofi }) => ({ id, nombre, dias, precio, url: `https://ko-fi.com/s/${kofi}` })),
+    tienda: C.TIENDA_KOFI,
+    rangos: C.RANGOS.map(r => ({ rango: r.rango, beneficios: r.beneficios,
+      pases: r.pases.filter(p => p.kofi).map(({ id, nombre, dias, precio, kofi }) => ({ id, nombre, dias, precio, url: `https://ko-fi.com/s/${kofi}` })) }))
+      .filter(r => r.pases.length),
     patreon: C.PATREON_URL ? { ...C.PATREON, url: C.PATREON_URL } : null,
   };
 }
@@ -113,6 +115,23 @@ async function publicar(env) {
   for (const u of us) { const n = (u.pases || []).length; L.podar(u, t); if ((u.pases || []).length !== n) await guardar(env, u); }
   await escribir(env, "docs/data/rangos.txt", L.construirLista(us, t), "Lista de rangos");
   await escribir(env, "docs/data/patrocinadores.json", JSON.stringify(L.construirPatrocinadores(us), null, 1), "Patrocinadores");
+  await publicarHuecos(env, us, t);
+}
+
+// Logos del mundo: cada Gerente/Partner activo con logo aprobado ocupa un hueco fijo (logos/hueco-N.png),
+// porque VRChat solo puede descargar URLs escritas al subir el mundo.
+async function publicarHuecos(env, us, t) {
+  const elegibles = us.filter(u => u.vrchat && u.logo?.archivo && L.activos(u, t).some(p => C.RANGOS_LOGO.includes(p.rango)))
+    .map(u => ({ id: u.id, archivo: u.logo.archivo, vrchat: u.vrchat, marca: u.marca || u.vrchat }));
+  const antes = JSON.parse((await env.DB.get("huecos")) || "[]");
+  const { huecos, cambiados } = L.asignarHuecos(antes, elegibles, C.HUECOS_LOGO);
+  for (const i of cambiados) {
+    const img = huecos[i] && JSON.parse((await env.DB.get("logopub:" + huecos[i].id)) || "null");
+    if (img) await escribir(env, `docs/logos/hueco-${i}.png`, { b64: img.b64 }, "Logo en el mundo");
+    else if (huecos[i]) huecos[i] = null; // sin copia del logo (aprobado antes de esta versión): que lo vuelva a subir
+  }
+  await env.DB.put("huecos", JSON.stringify(huecos));
+  await escribir(env, "docs/data/logos.txt", L.construirLogos(huecos), "Logos del mundo");
 }
 const publicarLuego = (env, ctx) => ctx.waitUntil(publicar(env).catch(e => console.error("publicar", e)));
 
@@ -190,7 +209,7 @@ async function reclamar(env, ctx, u) {
   for (const k of (await env.DB.list({ prefix: "sinasignar:" })).keys) {
     const s = JSON.parse((await env.DB.get(k.name)) || "null");
     if (!s || !correos.includes(s.email)) continue;
-    for (const x of s.pases) L.agregarPase(u, { rango: C.RANGO_VENTA, dias: x.dias, origen: s.origen, ref: s.ref }, ahora());
+    for (const x of s.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, origen: s.origen, ref: s.ref }, ahora());
     await env.DB.delete(k.name);
     await env.DB.put("pago:" + s.ref, u.id);
     cambios = true;
@@ -228,7 +247,7 @@ async function webhookKofi(req, env, ctx) {
   if (await env.DB.get("pago:" + ref)) return json({ ok: true, repetido: true });
   const pases = L.pasesDeKofi(d, C.PASES);
   if (!pases.length) { console.log("kofi: sin pase del catálogo (" + (d.shop_items || []).map(i => i.direct_link_code).join(",") + ")"); await env.DB.put("pago:" + ref, "sin-pase"); return json({ ok: true, ignorado: true }); }
-  const resumen = { ref, origen: "kofi", de: d.from_name || "", email: (d.email || "").toLowerCase(), mensaje: L.limpiarTexto(d.message, 200), importe: `${d.amount} ${d.currency}`, fecha: ahora(), pases: pases.map(x => ({ id: x.pase.id, dias: x.pase.dias * x.cantidad })) };
+  const resumen = { ref, origen: "kofi", de: d.from_name || "", email: (d.email || "").toLowerCase(), mensaje: L.limpiarTexto(d.message, 200), importe: `${d.amount} ${d.currency}`, fecha: ahora(), pases: pases.map(x => ({ id: x.pase.id, rango: x.pase.rango, dias: x.pase.dias * x.cantidad })) };
 
   const codigo = L.codigoEn(d.message);
   const id = (codigo && await env.DB.get("codigo:" + codigo)) || (resumen.email && await env.DB.get("email:" + resumen.email));
@@ -242,7 +261,7 @@ async function webhookKofi(req, env, ctx) {
 async function aplicarPago(env, id, resumen) {
   const u = await usuario(env, id);
   if (!u) return false;
-  for (const x of resumen.pases) L.agregarPase(u, { rango: C.RANGO_VENTA, dias: x.dias, origen: resumen.origen, ref: resumen.ref }, ahora());
+  for (const x of resumen.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, origen: resumen.origen, ref: resumen.ref }, ahora());
   await guardar(env, u);
   return true;
 }
@@ -354,6 +373,7 @@ async function admin(req, env, ctx, p) {
       const archivo = `logos/${u.id}-${t}.${img.ext}`;
       await escribir(env, "docs/" + archivo, { b64: img.b64 }, "Logo aprobado");
       u.logo = { estado: "aprobado", archivo };
+      await env.DB.put("logopub:" + u.id, JSON.stringify(img)); // copia para los huecos del mundo
     } else {
       u.logo = { ...(u.logo || {}), estado: u.logo?.archivo ? "aprobado" : "rechazado" };
     }

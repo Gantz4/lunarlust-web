@@ -59,6 +59,28 @@ export function construirPatrocinadores(usuarios) {
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 
+// Huecos de logos del mundo: quien sigue con el mismo logo conserva su hueco; los nuevos ocupan huecos libres.
+// "cambiados" = huecos cuyo archivo hay que (re)escribir. Si no caben todos, se quedan fuera los últimos.
+export function asignarHuecos(antes, elegibles, n) {
+  const huecos = Array.from({ length: n }, (_, i) => {
+    const a = antes[i], e = a && elegibles.find(x => x.id === a.id);
+    return e ? { ...e, nuevo: e.archivo !== a.archivo } : null;
+  });
+  for (const e of elegibles) {
+    if (huecos.some(h => h && h.id === e.id)) continue;
+    const libre = huecos.indexOf(null);
+    if (libre < 0) break;
+    huecos[libre] = { ...e, nuevo: true };
+  }
+  const cambiados = huecos.map((h, i) => (h && h.nuevo ? i : -1)).filter(i => i >= 0);
+  return { huecos: huecos.map(h => h && { id: h.id, archivo: h.archivo, vrchat: h.vrchat, marca: h.marca }), cambiados };
+}
+
+// Lo que lee el mundo: hueco<TAB>nombre VRChat<TAB>marca
+export function construirLogos(huecos) {
+  return huecos.map((h, i) => (h ? `${i}\t${h.vrchat}\t${h.marca.replace(/[\t\r\n]/g, " ")}\n` : "")).join("");
+}
+
 // Ko-fi: productos de la tienda → pases del catálogo.
 export function pasesDeKofi(datos, catalogo) {
   const out = [];

@@ -110,3 +110,4 @@ th { color: var(--suave); font-size: 12px; letter-spacing: .1em; text-transform:
 .tabla { overflow-x: auto; }
 .mini-av { width: 30px; height: 30px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #120e26; border: 1px solid var(--cian); padding: 12px 20px; border-radius: 12px; box-shadow: var(--sombra); z-index: 50; }
+.grupo-rango { margin-bottom: 36px; } .grupo-rango > h3 { font-size: 26px; margin-bottom: 6px; } .grupo-rango > .lista { margin: 0 0 16px; font-size: 14px; }

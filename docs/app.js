@@ -49,43 +49,39 @@ function queda(seg) {
 }
 const fecha = (s) => new Date(s * 1000).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
 
-const CATALOGO_RESPALDO = {
-  rango: "Gerente", beneficios: ["Mismos permisos que el Owner en el club", "Etiqueta dorada GERENTE", "Tu logo en el muro"],
-  pases: [], patreon: null,
-};
+const CATALOGO_RESPALDO = { rangos: [] };
 async function catalogo() { try { return await api("/api/catalogo"); } catch { return CATALOGO_RESPALDO; } }
 
 function tarjetasPases(cat, conCodigo) {
   const caja = $("#lista-pases");
   if (!caja) return;
-  const destacado = cat.pases.length > 2 ? cat.pases[cat.pases.length - 2].id : null;
-  const tarjetas = cat.pases.map(p => h("div", { class: "tarjeta pase" + (p.id === destacado ? " destacado" : "") },
-    p.id === destacado ? h("span", { class: "insignia" }, "MÁS ELEGIDO") : null,
-    h("h3", {}, p.nombre),
-    h("div", { class: "precio degradado" }, p.precio),
-    h("div", { class: "suave" }, `${p.dias} ${p.dias === 1 ? "día" : "días"} de ${cat.rango}`),
-    h("a", { class: "btn" + (p.id === destacado ? " lleno" : ""), href: p.url, target: "_blank", rel: "noopener",
-      onclick: conCodigo ? () => aviso("Paga con el correo de tu Discord o con el que pusiste en \"Tu correo de Ko-fi\". Luego recarga esta página.", true) : null }, "Comprar en Ko-fi"),
-  ));
-  if (cat.patreon) tarjetas.push(h("div", { class: "tarjeta pase" },
-    h("h3", {}, cat.patreon.nombre),
-    h("div", { class: "precio degradado" }, cat.patreon.precio || "Mensual"),
-    h("div", { class: "suave" }, `al mes · ${cat.rango} mientras seas mecenas`),
-    h("a", { class: "btn magenta", href: cat.patreon.url, target: "_blank", rel: "noopener" }, "Ir a Patreon"),
-  ));
-  caja.replaceChildren(...tarjetas);
+  const grupos = cat.rangos.map(r => {
+    const destacado = r.pases.length > 2 ? r.pases[r.pases.length - 2].id : null;
+    return h("div", { class: "grupo-rango" },
+      h("h3", { class: "degradado" }, r.rango),
+      h("ul", { class: "lista suave" }, ...r.beneficios.map(b => h("li", {}, b))),
+      h("div", { class: "rejilla-tarjetas" }, ...r.pases.map(p => h("div", { class: "tarjeta pase" + (p.id === destacado ? " destacado" : "") },
+        p.id === destacado ? h("span", { class: "insignia" }, "MÁS ELEGIDO") : null,
+        h("h3", {}, p.nombre),
+        h("div", { class: "precio degradado" }, p.precio),
+        h("div", { class: "suave" }, `${p.dias} ${p.dias === 1 ? "día" : "días"} de ${r.rango}`),
+        h("a", { class: "btn" + (p.id === destacado ? " lleno" : ""), href: p.url, target: "_blank", rel: "noopener",
+          onclick: conCodigo ? () => aviso("Paga con el correo de tu Discord o con el que pusiste en \"Tu correo de Ko-fi\". Luego recarga esta página.", true) : null }, "Comprar en Ko-fi"),
+      ))));
+  });
+  caja.replaceChildren(...grupos);
 }
 
 /* ------------------------------------------------------------ portada */
 
 async function inicio() {
   const cat = await catalogo();
-  $("#beneficios").replaceChildren(...cat.beneficios.map(b => h("li", {}, b)));
+  if (cat.rangos[0]) $("#beneficios").replaceChildren(...cat.rangos[0].beneficios.map(b => h("li", {}, b)));
   tarjetasPases(cat);
   try {
     const lista = await fetch("data/patrocinadores.json", { cache: "no-store" }).then(r => r.json());
     $("#logos").replaceChildren(...(lista.length ? lista.map(p => h("div", { class: "logo" }, h("img", { src: p.logo, alt: p.nombre, loading: "lazy" }), p.nombre))
-      : [h("div", { class: "logo" }, "¿Tu logo aquí? Hazte Gerente")]));
+      : [h("div", { class: "logo" }, "¿Tu logo aquí? Hazte Gerente o Partner")]));
   } catch { /* sin patrocinadores todavía */ }
 }
 
@@ -171,9 +167,10 @@ function reducir(archivo, max) {
   return new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = h("canvas", { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      // Lienzo cuadrado con el logo centrado: en el mundo sale en un panel cuadrado.
+      const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), hh = Math.round(img.height * k), lado = Math.max(w, hh);
+      const c = h("canvas", { width: lado, height: lado });
+      c.getContext("2d").drawImage(img, (lado - w) / 2, (lado - hh) / 2, w, hh);
       URL.revokeObjectURL(img.src);
       ok(c.toDataURL("image/png"));
     };

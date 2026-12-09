@@ -65,3 +65,16 @@ test("sesión firmada", async () => {
   assert.equal(await verificar(t, "secreto", T + 11), null);
   assert.equal(await verificar(t.slice(0, -2) + "xx", "secreto", T), null);
 });
+
+test("huecos de logos: estables, reusa libres y reescribe si cambia el logo", () => {
+  const e = (id, archivo = id + ".png") => ({ id, archivo, vrchat: "N" + id, marca: "M" + id });
+  let r = L.asignarHuecos([], [e("a"), e("b")], 3);
+  assert.deepEqual(r.cambiados, [0, 1]);
+  r = L.asignarHuecos(r.huecos, [e("b"), e("c")], 3); // a se va: c ocupa su hueco
+  assert.deepEqual(r.huecos.map(h => h && h.id), ["c", "b", null]);
+  assert.deepEqual(r.cambiados, [0]);
+  r = L.asignarHuecos(r.huecos, [e("b", "b2.png"), e("c")], 3);
+  assert.deepEqual(r.cambiados, [1]);
+  assert.equal(L.construirLogos(r.huecos), "0\tNc\tMc\n1\tNb\tMb\n");
+  assert.equal(L.asignarHuecos([], [e("a"), e("b")], 1).huecos.length, 1);
+});
