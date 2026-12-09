@@ -93,7 +93,7 @@ function catalogo() {
   return {
     rango: C.RANGO_VENTA, beneficios: C.BENEFICIOS, tienda: C.TIENDA_KOFI,
     pases: C.PASES.map(({ id, nombre, dias, precio, kofi }) => ({ id, nombre, dias, precio, url: `https://ko-fi.com/s/${kofi}` })),
-    patreon: { ...C.PATREON, url: C.PATREON_URL },
+    patreon: C.PATREON_URL ? { ...C.PATREON, url: C.PATREON_URL } : null,
   };
 }
 

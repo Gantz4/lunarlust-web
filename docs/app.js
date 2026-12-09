@@ -51,7 +51,7 @@ const fecha = (s) => new Date(s * 1000).toLocaleString("es", { dateStyle: "mediu
 
 const CATALOGO_RESPALDO = {
   rango: "Gerente", beneficios: ["Mismos permisos que el Owner en el club", "Etiqueta dorada GERENTE", "Tu logo en el muro"],
-  pases: [], patreon: { nombre: "Patreon mensual", precio: "", url: "#" },
+  pases: [], patreon: null,
 };
 async function catalogo() { try { return await api("/api/catalogo"); } catch { return CATALOGO_RESPALDO; } }
 
@@ -67,7 +67,7 @@ function tarjetasPases(cat, conCodigo) {
     h("a", { class: "btn" + (p.id === destacado ? " lleno" : ""), href: p.url, target: "_blank", rel: "noopener",
       onclick: conCodigo ? () => navigator.clipboard?.writeText(conCodigo).then(() => aviso("Código " + conCodigo + " copiado: pégalo en el mensaje de Ko-fi", true)) : null }, "Comprar en Ko-fi"),
   ));
-  tarjetas.push(h("div", { class: "tarjeta pase" },
+  if (cat.patreon) tarjetas.push(h("div", { class: "tarjeta pase" },
     h("h3", {}, cat.patreon.nombre),
     h("div", { class: "precio degradado" }, cat.patreon.precio || "Mensual"),
     h("div", { class: "suave" }, `al mes · ${cat.rango} mientras seas mecenas`),
@@ -111,7 +111,7 @@ async function cuenta() {
     try { yo = await post("/api/me/datos", { vrchat: $("#vrchat").value, marca: $("#marca").value }); pintarCuenta(yo); aviso("Guardado. El mundo lo verá en unos minutos.", true); }
     catch (e) { aviso(e.message); }
   };
-  $("#vincular-patreon").onclick = async () => { try { location.href = (await post("/api/me/patreon")).url; } catch (e) { aviso(e.message); } };
+  if ($("#vincular-patreon")) $("#vincular-patreon").onclick = async () => { try { location.href = (await post("/api/me/patreon")).url; } catch (e) { aviso(e.message); } };
 
   let imagen = null;
   $("#archivo-logo").onchange = async (ev) => {
@@ -136,8 +136,8 @@ function pintarCuenta(yo) {
   const tiene = yo.pases.length > 0;
   $("#estado-rango").replaceChildren(...[tiene ? h("span", { class: "chip oro" }, "★ " + yo.pases[0].rango.toUpperCase() + " ACTIVO") : h("span", { class: "chip gris" }, "Sin pase activo"),
     yo.vrchat ? null : h("span", { class: "chip", style: "margin-left:8px;color:var(--magenta)" }, "Falta tu nombre de VRChat")].filter(Boolean));
-  $("#patreon-estado").replaceChildren(yo.patreon ? h("span", { class: "chip" }, "Patreon vinculado") : h("span", { class: "chip gris" }, "Sin vincular"));
-  $("#vincular-patreon").textContent = yo.patreon ? "Volver a vincular" : "Vincular Patreon";
+  if ($("#patreon-estado")) $("#patreon-estado").replaceChildren(yo.patreon ? h("span", { class: "chip" }, "Patreon vinculado") : h("span", { class: "chip gris" }, "Sin vincular"));
+  if ($("#vincular-patreon")) $("#vincular-patreon").textContent = yo.patreon ? "Volver a vincular" : "Vincular Patreon";
   const est = { pendiente: ["En revisión", "chip"], aprobado: ["Publicado", "chip oro"], rechazado: ["Rechazado: prueba con otro", "chip gris"] }[yo.logo?.estado];
   $("#logo-estado").replaceChildren(est ? h("span", { class: est[1] }, est[0]) : "");
   if (yo.logo?.archivo && $("#vista-logo").classList.contains("oculto")) { $("#vista-logo").src = yo.logo.archivo; $("#vista-logo").classList.remove("oculto"); }
