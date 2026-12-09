@@ -1,15 +1,15 @@
 // LunarLust · Lo que se vende. Cambia precios, días y códigos de Ko-fi aquí y vuelve a desplegar.
 // "kofi" = el código del producto en tu tienda de Ko-fi (lo que va tras ko-fi.com/s/).
-export const TIENDA_KOFI = "https://ko-fi.com/TU_USUARIO_KOFI/shop";
+export const TIENDA_KOFI = "https://ko-fi.com/gantz4vt/shop";
 export const PATREON_URL = "https://www.patreon.com/TU_USUARIO_PATREON";
 
 export const RANGO_VENTA = "Gerente";
 
 export const PASES = [
-  { id: "dia",    nombre: "Pase 1 día",   dias: 1,  precio: "3 €",  kofi: "TU_CODIGO_KOFI_1" },
-  { id: "finde",  nombre: "Pase 3 días",  dias: 3,  precio: "7 €",  kofi: "TU_CODIGO_KOFI_3" },
-  { id: "semana", nombre: "Pase 7 días",  dias: 7,  precio: "12 €", kofi: "TU_CODIGO_KOFI_7" },
-  { id: "mes",    nombre: "Pase 30 días", dias: 30, precio: "35 €", kofi: "TU_CODIGO_KOFI_30" },
+  { id: "dia",    nombre: "Pase 1 día",   dias: 1,  precio: "$3",  kofi: "3fe7db1f1f" },
+  { id: "finde",  nombre: "Pase 3 días",  dias: 3,  precio: "$7",  kofi: "57b4bc90b3" },
+  { id: "semana", nombre: "Pase 7 días",  dias: 7,  precio: "$10", kofi: "b965cdfc34" },
+  { id: "mes",    nombre: "Pase 30 días", dias: 30, precio: "$35", kofi: "a6c2115a94" },
 ];
 
 // Patreon: cualquier mecenas activo es Gerente mientras pague (hasta el próximo cobro + días de margen).
