@@ -4,22 +4,24 @@ name = "lunarlust-web"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
 
 [[kv_namespaces]]
 binding = "DB"
-id = "TU_ID_DE_KV"
+id = "b2e7ac82679b4d4180663c9a9cb33065"
 
 [triggers]
 crons = ["17 * * * *"] # cada hora limpia pases caducados de la lista pública
 
 [vars]
 SITE_URL = "https://gantz4.github.io/lunarlust-web"
-WORKER_URL = "https://lunarlust-web.TU_SUBDOMINIO.workers.dev"
+WORKER_URL = "https://lunarlust-web.lunarlust.workers.dev"
 GITHUB_REPO = "Gantz4/lunarlust-web"
 GITHUB_BRANCH = "main"
-DISCORD_CLIENT_ID = "TU_CLIENT_ID_DISCORD"
+DISCORD_CLIENT_ID = "1580032871182241896"
 PATREON_CLIENT_ID = "TU_CLIENT_ID_PATREON"
-ADMINS = "TU_ID_DE_DISCORD"   # ids de Discord separados por comas
+ADMINS = "560137740088508426"   # ids de Discord separados por comas
 
 # Secretos (no van aquí):
 # DISCORD_CLIENT_SECRET, SESSION_SECRET, KOFI_TOKEN, PATREON_CLIENT_SECRET, PATREON_WEBHOOK_SECRET, GITHUB_TOKEN
