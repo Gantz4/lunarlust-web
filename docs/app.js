@@ -122,6 +122,11 @@ async function cuenta() {
     try { imagen = await reducir(f, 512); $("#vista-logo").src = imagen; $("#vista-logo").classList.remove("oculto"); $("#subir-logo").disabled = false; }
     catch { aviso("No se pudo leer la imagen"); }
   };
+  $("#form-titulo").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try { yo = await post("/api/me/titulo", { titulo: $("#titulo").value }); pintarCuenta(yo); aviso("Título guardado. En el club sale en unos minutos.", true); }
+    catch (e) { aviso(e.message); }
+  };
   $("#subir-logo").onclick = async () => {
     try { yo = await post("/api/me/logo", { imagen }); pintarCuenta(yo); $("#subir-logo").disabled = true; aviso("Logo enviado. Te avisamos cuando esté aprobado.", true); }
     catch (e) { aviso(e.message); }
@@ -145,6 +150,12 @@ function pintarCuenta(yo) {
   $("#logo-estado").replaceChildren(est ? h("span", { class: est[1] }, est[0]) : "");
   if (yo.logo?.archivo && $("#vista-logo").classList.contains("oculto")) { $("#vista-logo").src = yo.logo.archivo; $("#vista-logo").classList.remove("oculto"); }
 
+  $("#caja-titulo").classList.toggle("oculto", !yo.puedeTitulo);
+  $("#titulo-max").textContent = yo.tituloMax;
+  $("#titulo").maxLength = yo.tituloMax;
+  if (document.activeElement !== $("#titulo")) $("#titulo").value = yo.titulo;
+  pintarPosters(yo);
+
   // Agrupa por rango: un pase que sigue a otro cuenta como uno solo.
   const fin = {};
   for (const p of yo.pases) fin[p.rango] = Math.max(fin[p.rango] || 0, p.hasta);
@@ -162,15 +173,54 @@ function pintarCuenta(yo) {
   reloj = setInterval(tic, 1000);
 }
 
+// Cuadros numerados del mapa: el comprador aparta un número libre subiendo su foto ahí.
+function pintarPosters(yo) {
+  $("#caja-posters").classList.toggle("oculto", !yo.cupoPosters);
+  if (!yo.cupoPosters) return;
+  const quedan = yo.cupoPosters - yo.posters.length;
+  $("#cupo-posters").textContent = quedan > 0 ? `Puedes apartar ${quedan} cuadro(s) más.` : `Ya tienes tus ${yo.cupoPosters} cuadro(s). Para cambiar de número, quita uno.`;
+  const subir = (n, boton) => {
+    const archivo = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", class: "oculto" });
+    archivo.onchange = async () => {
+      const f = archivo.files[0];
+      if (!f) return;
+      boton.disabled = true;
+      try {
+        const imagen = await reducir(f, 1024, 2 / 3);
+        yo = await post("/api/me/poster", { n, imagen });
+        pintarPosters(yo);
+        aviso(`Foto puesta en el cuadro Nº ${n + 1}. En el club sale en unos minutos.`, true);
+      } catch (e) { boton.disabled = false; aviso(e.message || "No se pudo leer la imagen"); }
+    };
+    archivo.click();
+  };
+  $("#posters").replaceChildren(...yo.cuadros.map(c => {
+    const tuyo = c.estado === "tuyo", libre = c.estado === "libre";
+    const boton = h("button", { class: "btn peque" + (tuyo ? "" : " oro") }, tuyo ? "Cambiar foto" : "Apartar");
+    boton.onclick = () => subir(c.n, boton);
+    return h("div", { class: "tarjeta cuadro " + c.estado },
+      h("div", { class: "numero" }, "Nº " + (c.n + 1)),
+      h("div", { class: "suave", style: "font-size:13px" }, c.lugar),
+      h("span", { class: tuyo ? "chip oro" : libre ? "chip" : "chip gris" }, tuyo ? "Tuyo" : libre ? "Libre" : "Ocupado"),
+      h("div", { class: "fila", style: "margin-top:10px" },
+        tuyo || (libre && quedan > 0) ? boton : null,
+        tuyo ? h("button", { class: "btn peque magenta", onclick: async () => {
+          try { yo = await post("/api/me/poster", { n: c.n, quitar: true }); pintarPosters(yo); aviso("Cuadro liberado", true); } catch (e) { aviso(e.message); }
+        } }, "Quitar") : null));
+  }));
+}
+
 // Ajusta la imagen a "max" px en el navegador (pesa menos y quita datos ocultos del archivo).
-function reducir(archivo, max) {
+function reducir(archivo, max, proporcion = 1) {
   return new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => {
       // Lienzo cuadrado con el logo centrado: en el mundo sale en un panel cuadrado.
-      const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), hh = Math.round(img.height * k), lado = Math.max(w, hh);
-      const c = h("canvas", { width: lado, height: lado });
-      c.getContext("2d").drawImage(img, (lado - w) / 2, (lado - hh) / 2, w, hh);
+      // Lienzo con la proporción del cuadro del mundo (cuadrado para logos, 2:3 para pósters) y la imagen centrada.
+      const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), hh = Math.round(img.height * k);
+      const alto = Math.max(hh, Math.round(w / proporcion)), ancho = Math.round(alto * proporcion);
+      const c = h("canvas", { width: ancho, height: alto });
+      c.getContext("2d").drawImage(img, (ancho - w) / 2, (alto - hh) / 2, w, hh);
       URL.revokeObjectURL(img.src);
       ok(c.toDataURL("image/png"));
     };
@@ -225,15 +275,16 @@ function pintarUsuarios() {
   const q = $("#buscar").value.trim().toLowerCase();
   const lista = datosAdmin.usuarios.filter(u => !q || [u.discord, u.vrchat, u.email, u.codigo].some(x => (x || "").toLowerCase().includes(q)));
   $("#usuarios").replaceChildren(...lista.map(u => {
-    const dias = h("input", { type: "number", min: "0.04", step: "any", value: "1", style: "max-width:90px", "aria-label": "Días" });
+    const dias = h("input", { value: "30", style: "max-width:90px", "aria-label": "Tiempo", title: "30 = 30 días · 2m = 2 meses · 2s = 2 semanas · 1a = 1 año · 12h = 12 horas" });
     const rango = h("select", { "aria-label": "Rango" }, ...datosAdmin.rangos.map(r => h("option", { value: r }, r)));
     const fin = {};
     for (const p of u.pases) fin[p.rango] = Math.max(fin[p.rango] || 0, p.hasta);
     return h("tr", {},
-      h("td", {}, u.avatar ? h("img", { class: "mini-av", src: u.avatar, alt: "" }) : null, u.discord, h("div", { class: "suave" }, u.codigo + (u.patreon ? " · Patreon" : "") + (u.logo ? " · logo " + u.logo : ""))),
+      h("td", {}, u.avatar ? h("img", { class: "mini-av", src: u.avatar, alt: "" }) : null, u.discord, h("div", { class: "suave" }, u.codigo + (u.patreon ? " · Patreon" : "") + (u.logo ? " · logo " + u.logo : "") + (u.titulo ? " · título " + u.titulo : "")),
+        u.posters ? h("button", { class: "btn peque magenta", style: "margin-top:4px", onclick: () => confirm(`¿Borrar las ${u.posters} fotos de ${u.discord} de la Galería VIP?`) && accion("/api/admin/posters", { id: u.id }, "Fotos borradas") }, `Borrar ${u.posters} foto(s)`) : null),
       h("td", {}, h("button", { class: "btn peque", title: "Cambiar nombre de VRChat", onclick: () => { const n = prompt("Nombre de VRChat", u.vrchat); if (n != null) accion("/api/admin/vrchat", { id: u.id, vrchat: n }, "Nombre cambiado"); } }, u.vrchat || "— poner —")),
       h("td", {}, Object.keys(fin).length ? Object.entries(fin).map(([r, t]) => h("div", {}, h("span", { class: "chip oro" }, r), " " + queda(t - datosAdmin.ahora))) : h("span", { class: "suave" }, "—")),
-      h("td", {}, h("div", { class: "fila" }, dias, rango, h("button", { class: "btn peque oro", onclick: () => accion("/api/admin/pase", { id: u.id, dias: +dias.value, rango: rango.value }, "Pase dado") }, "Dar"))),
+      h("td", {}, h("div", { class: "fila" }, dias, rango, h("button", { class: "btn peque oro", onclick: () => accion("/api/admin/pase", { id: u.id, dias: dias.value, rango: rango.value }, "Pase dado") }, "Dar"))),
       h("td", {}, u.pases.length ? h("button", { class: "btn peque magenta", onclick: () => confirm(`¿Quitar los pases de ${u.discord}?`) && accion("/api/admin/quitar", { id: u.id }, "Pases quitados") }, "Quitar") : null),
     );
   }));

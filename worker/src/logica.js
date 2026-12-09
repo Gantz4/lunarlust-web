@@ -17,11 +17,12 @@ export function limpiarTexto(s, max) {
 export function activos(u, ahora) { return (u.pases || []).filter(p => p.hasta > ahora); }
 
 // Un pase nuevo empieza cuando acaba el que ya tiene del mismo rango (los días se suman).
-export function agregarPase(u, { rango, dias, origen, ref }, ahora) {
+export function agregarPase(u, { rango, dias, origen, ref, tipo }, ahora) {
   u.pases = u.pases || [];
   const fin = u.pases.filter(p => p.rango === rango && p.hasta > ahora && p.origen !== "patreon")
     .reduce((m, p) => Math.max(m, p.hasta), ahora);
   const p = { rango, desde: fin, hasta: fin + Math.round(dias * DIA), origen, ref };
+  if (tipo) p.tipo = tipo;
   u.pases.push(p);
   return p;
 }
@@ -50,7 +51,35 @@ export function construirLista(usuarios, ahora) {
   }
   let t = `# LunarLust · pases de la web (${new Date(ahora * 1000).toISOString()})\n# Rango: nombre de VRChat @caduca (segundos Unix UTC)\n`;
   for (const r of [...por.keys()].sort()) t += `${r}: ${por.get(r).sort().join(", ")}\n`;
+  const tit = usuarios.filter(u => u.vrchat && u.titulo && tieneAnio(u, ahora)).map(u => `${u.vrchat} = ${u.titulo}`);
+  if (tit.length) t += `Titulo: ${tit.sort().join(", ")}\n`;
   return t;
+}
+
+export const tieneAnio = (u, ahora) => activos(u, ahora).some(p => p.tipo === "anio");
+
+// Título propio de la etiqueta: sin , : @ # = (romperían la lista), en mayúsculas.
+export function limpiarTitulo(s, max) {
+  if (typeof s !== "string") return null;
+  const n = s.normalize("NFC").replace(/\s+/g, " ").trim().toUpperCase();
+  if (n.length > max || /[,:@#=<>\u0000-\u001f]/.test(n)) return null;
+  return n;
+}
+
+// Cuántas fotos puede tener en la Galería VIP según sus pases activos.
+export function cupoPosters(u, ahora, rangosPoster, deAnio) {
+  const a = activos(u, ahora);
+  if (a.some(p => p.tipo === "anio")) return deAnio;
+  return a.some(p => rangosPoster.includes(p.rango)) ? 1 : 0;
+}
+
+// Tiempo escrito por el admin: "30" o "30d" días, "2s" semanas, "2m" meses (30 d), "1a" años, "12h" horas.
+export function duracionDias(texto) {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([dhsmay]?)\S*\s*$/i.exec(String(texto ?? ""));
+  if (!m) return null;
+  const k = { "": 1, d: 1, h: 1 / 24, s: 7, m: 30, a: 365, y: 365 }[m[2].toLowerCase()];
+  const d = parseFloat(m[1].replace(",", ".")) * k;
+  return d > 0 && d <= 3650 ? d : null;
 }
 
 export function construirPatrocinadores(usuarios) {
@@ -74,6 +103,19 @@ export function asignarHuecos(antes, elegibles, n) {
   }
   const cambiados = huecos.map((h, i) => (h && h.nuevo ? i : -1)).filter(i => i >= 0);
   return { huecos: huecos.map(h => h && { id: h.id, archivo: h.archivo, vrchat: h.vrchat, marca: h.marca }), cambiados };
+}
+
+// Cuadros con número elegido por el comprador: cada imagen va a su hueco. "cambiados" = huecos a (re)escribir.
+export function huecosFijos(antes, elegibles, n) {
+  const huecos = Array(n).fill(null);
+  for (const e of elegibles) if (e.slot >= 0 && e.slot < n && !huecos[e.slot]) huecos[e.slot] = { id: e.id, archivo: e.archivo, vrchat: e.vrchat, marca: e.marca };
+  const cambiados = huecos.map((h, i) => (h && (!antes[i] || antes[i].id !== h.id || antes[i].archivo !== h.archivo) ? i : -1)).filter(i => i >= 0);
+  return { huecos, cambiados };
+}
+
+// Fotos que cuentan de un usuario: las primeras que le permite su pase (las demás quedan libres para otros).
+export function postersValidos(u, ahora, rangosPoster, deAnio) {
+  return (u.posters || []).slice(0, cupoPosters(u, ahora, rangosPoster, deAnio));
 }
 
 // Lo que lee el mundo: hueco<TAB>nombre VRChat<TAB>marca
@@ -106,9 +148,9 @@ export function estadoPatreon(payload, diasMargen, ahora) {
   return { userId, email: (a.email || "").toLowerCase(), activo, hasta };
 }
 
-export function imagenValida(dataUrl) {
+export function imagenValida(dataUrl, max = 700000) { // max en caracteres base64 (700000 ≈ 512 KB)
   const m = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || "");
   if (!m) return null;
-  if (m[3].length > 700000) return null; // ~512 KB
+  if (m[3].length > max) return null;
   return { mime: m[1], ext: m[2] === "jpeg" ? "jpg" : m[2], b64: m[3] };
 }

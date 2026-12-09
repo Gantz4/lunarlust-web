@@ -37,10 +37,12 @@ async function rutas(req, env, ctx, url) {
   const yo = await sesion(req, env);
   if (p.startsWith("/api/me")) {
     if (!yo) return json({ error: "Inicia sesión" }, 401);
-    if (m === "GET" && p === "/api/me") return json(vista(await reclamar(env, ctx, await usuario(env, yo.id)), env));
+    if (m === "GET" && p === "/api/me") return json(await conCuadros(env, vista(await reclamar(env, ctx, await usuario(env, yo.id)), env)));
     if (m === "POST" && p === "/api/me/kofi") return correoKofi(req, env, ctx, yo.id);
     if (m === "POST" && p === "/api/me/datos") return guardarDatos(req, env, ctx, yo.id);
     if (m === "POST" && p === "/api/me/logo") return subirLogo(req, env, yo.id);
+    if (m === "POST" && p === "/api/me/titulo") return ponerTitulo(req, env, ctx, yo.id);
+    if (m === "POST" && p === "/api/me/poster") return subirPoster(req, env, ctx, yo.id);
     if (m === "POST" && p === "/api/me/patreon") return loginPatreon(env, yo.id);
   }
   if (p.startsWith("/api/admin")) {
@@ -93,7 +95,7 @@ function codigoNuevo() {
 function catalogo() {
   return {
     tienda: C.TIENDA_KOFI,
-    rangos: C.RANGOS.map(r => ({ rango: r.rango, beneficios: r.beneficios,
+    rangos: C.RANGOS.map(r => ({ rango: r.titulo || r.rango, beneficios: r.beneficios,
       pases: r.pases.filter(p => p.kofi).map(({ id, nombre, dias, precio, kofi }) => ({ id, nombre, dias, precio, url: `https://ko-fi.com/s/${kofi}` })) }))
       .filter(r => r.pases.length),
     patreon: C.PATREON_URL ? { ...C.PATREON, url: C.PATREON_URL } : null,
@@ -105,7 +107,9 @@ function vista(u, env) {
   return {
     id: u.id, discord: u.discord, avatar: u.avatar, vrchat: u.vrchat || "", marca: u.marca || "", codigo: u.codigo, kofiEmail: u.kofiEmail || "",
     patreon: !!u.patreonId, admin: esAdmin(env, u.id), logo: u.logo ? { estado: u.logo.estado, archivo: u.logo.archivo || null } : null,
-    pases: L.activos(u, t).map(p => ({ rango: p.rango, desde: p.desde, hasta: p.hasta, origen: p.origen })), ahora: t,
+    pases: L.activos(u, t).map(p => ({ rango: p.tipo === "anio" ? "VIP 1 año" : p.rango, desde: p.desde, hasta: p.hasta, origen: p.origen })), ahora: t,
+    titulo: u.titulo || "", puedeTitulo: L.tieneAnio(u, t), tituloMax: C.TITULO_MAX,
+    cupoPosters: L.cupoPosters(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO), posters: L.postersValidos(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO).map(x => x.n),
   };
 }
 
@@ -118,22 +122,30 @@ async function publicar(env) {
   await publicarHuecos(env, us, t);
 }
 
-// Logos del mundo: cada Gerente/Partner activo con logo aprobado ocupa un hueco fijo (logos/hueco-N.png),
+// Logos y Galería VIP del mundo: cada imagen ocupa un hueco fijo (logos/hueco-N.png, posters/hueco-N.png),
 // porque VRChat solo puede descargar URLs escritas al subir el mundo.
 async function publicarHuecos(env, us, t) {
-  const elegibles = us.filter(u => u.vrchat && u.logo?.archivo && L.activos(u, t).some(p => C.RANGOS_LOGO.includes(p.rango)))
-    .map(u => ({ id: u.id, archivo: u.logo.archivo, vrchat: u.vrchat, marca: u.marca || u.vrchat }));
-  const antes = JSON.parse((await env.DB.get("huecos")) || "[]");
-  const { huecos, cambiados } = L.asignarHuecos(antes, elegibles, C.HUECOS_LOGO);
-  for (const i of cambiados) {
-    const img = huecos[i] && JSON.parse((await env.DB.get("logopub:" + huecos[i].id)) || "null");
-    if (img) await escribir(env, `docs/logos/hueco-${i}.png`, { b64: img.b64 }, "Logo en el mundo");
-    else if (huecos[i]) huecos[i] = null; // sin copia del logo (aprobado antes de esta versión): que lo vuelva a subir
-  }
-  await env.DB.put("huecos", JSON.stringify(huecos));
-  await escribir(env, "docs/data/logos.txt", L.construirLogos(huecos), "Logos del mundo");
+  const logos = us.filter(u => u.vrchat && u.logo?.archivo && L.activos(u, t).some(p => C.RANGOS_LOGO.includes(p.rango)))
+    .map(u => ({ id: u.id, archivo: u.logo.archivo, vrchat: u.vrchat, marca: u.marca || u.vrchat, clave: "logopub:" + u.id }));
+  const posters = us.filter(u => u.vrchat).flatMap(u => L.postersValidos(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO)
+    .map(x => ({ id: `${u.id}:${x.n}`, slot: x.n, archivo: x.v, vrchat: u.vrchat, marca: u.vrchat, clave: `poster:${u.id}:${x.n}` })));
+  await huecos(env, "logos", logos, C.HUECOS_LOGO);
+  await huecos(env, "posters", posters, C.HUECOS_POSTER, true);
 }
-const publicarLuego = (env, ctx) => ctx.waitUntil(publicar(env).catch(e => console.error("publicar", e)));
+
+async function huecos(env, tipo, elegibles, n, fijos = false) {
+  const antes = JSON.parse((await env.DB.get("huecos:" + tipo)) || (tipo === "logos" && (await env.DB.get("huecos"))) || "[]");
+  const r = fijos ? L.huecosFijos(antes, elegibles, n) : L.asignarHuecos(antes, elegibles, n);
+  for (const i of r.cambiados) {
+    const img = JSON.parse((await env.DB.get(elegibles.find(e => e.id === r.huecos[i].id).clave)) || "null");
+    if (img) await escribir(env, `docs/${tipo}/hueco-${i}.png`, { b64: img.b64 }, tipo === "logos" ? "Logo en el mundo" : "Foto de la Galería VIP");
+    else r.huecos[i] = null; // sin copia de la imagen: que la vuelva a subir
+  }
+  // Hueco que queda libre: se borra la imagen para que no siga en la web.
+  for (let i = 0; i < n; i++) if (antes[i] && !r.huecos[i]) await borrar(env, `docs/${tipo}/hueco-${i}.png`, "Hueco libre").catch(() => {});
+  await env.DB.put("huecos:" + tipo, JSON.stringify(r.huecos));
+  await escribir(env, `docs/data/${tipo}.txt`, L.construirLogos(r.huecos), tipo === "logos" ? "Logos del mundo" : "Galería VIP");
+}
 
 /* ------------------------------------------------------------ Discord */
 
@@ -185,7 +197,58 @@ async function guardarDatos(req, env, ctx, id) {
   if ("marca" in b) u.marca = L.limpiarTexto(b.marca, 40);
   await guardar(env, u);
   publicarLuego(env, ctx);
-  return json(vista(u, env));
+  return json(await conCuadros(env, vista(u, env)));
+}
+
+async function ponerTitulo(req, env, ctx, id) {
+  const b = await cuerpo(req), u = await usuario(env, id);
+  if (!L.tieneAnio(u, ahora())) return json({ error: "El título propio es del pase VIP 1 año" }, 403);
+  const tt = L.limpiarTitulo(b.titulo, C.TITULO_MAX);
+  if (tt === null) return json({ error: `Título no válido (máx. ${C.TITULO_MAX} letras, sin , : @ # =)` }, 400);
+  u.titulo = tt;
+  await guardar(env, u);
+  publicarLuego(env, ctx);
+  return json(await conCuadros(env, vista(u, env)));
+}
+
+// Cuadros numerados: qué números están cogidos (por quién) para que el comprador elija uno libre.
+async function cuadrosOcupados(env, t = ahora()) {
+  const dueno = Array(C.HUECOS_POSTER).fill(null);
+  for (const u of await todos(env)) for (const x of L.postersValidos(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO)) if (x.n < dueno.length && !dueno[x.n]) dueno[x.n] = u.id;
+  return dueno;
+}
+async function conCuadros(env, v) {
+  const dueno = await cuadrosOcupados(env);
+  v.cuadros = C.LUGARES_POSTER.map((lugar, n) => ({ n, lugar, estado: !dueno[n] ? "libre" : dueno[n] === v.id ? "tuyo" : "ocupado" }));
+  return v;
+}
+
+// Galería VIP: se publica sola, sin aprobación. El admin puede quitar las fotos de un usuario.
+async function subirPoster(req, env, ctx, id) {
+  const b = await cuerpo(req), u = await usuario(env, id), n = Number(b.n), t = ahora();
+  const cupo = L.cupoPosters(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO);
+  if (!cupo) return json({ error: "Los cuadros son para VIP+, Partner, Gerente y VIP 1 año" }, 403);
+  if (!Number.isInteger(n) || n < 0 || n >= C.HUECOS_POSTER) return json({ error: "Ese cuadro no existe" }, 400);
+  const mios = L.postersValidos(u, t, C.RANGOS_POSTER, C.POSTERS_ANIO);
+  if (b.quitar) {
+    u.posters = (u.posters || []).filter(x => x.n !== n);
+    await env.DB.delete(`poster:${id}:${n}`);
+  } else {
+    if (!mios.some(x => x.n === n)) {
+      if (mios.length >= cupo) return json({ error: `Ya tienes ${cupo} cuadro(s). Quita uno para elegir otro número.` }, 409);
+      const dueno = (await cuadrosOcupados(env, t))[n];
+      if (dueno && dueno !== id) return json({ error: "Ese número ya está apartado. Elige otro." }, 409);
+    }
+    // Las fotos que ya no cuentan (pase más bajo) se sueltan para no ocupar números.
+    u.posters = mios.filter(x => x.n !== n);
+    const img = L.imagenValida(b.imagen, 2_000_000);
+    if (!img || img.mime !== "image/png") return json({ error: "Imagen no válida o demasiado grande" }, 400);
+    await env.DB.put(`poster:${id}:${n}`, JSON.stringify(img));
+    u.posters.push({ n, v: String(t) });
+  }
+  await guardar(env, u);
+  publicarLuego(env, ctx);
+  return json(await conCuadros(env, vista(u, env)));
 }
 
 async function subirLogo(req, env, id) {
@@ -195,7 +258,7 @@ async function subirLogo(req, env, id) {
   await env.DB.put("logo:" + id, JSON.stringify(img));
   u.logo = { ...(u.logo || {}), estado: "pendiente" };
   await guardar(env, u);
-  return json(vista(u, env));
+  return json(await conCuadros(env, vista(u, env)));
 }
 
 /* ------------------------------------------------------------ Ko-fi */
@@ -209,7 +272,7 @@ async function reclamar(env, ctx, u) {
   for (const k of (await env.DB.list({ prefix: "sinasignar:" })).keys) {
     const s = JSON.parse((await env.DB.get(k.name)) || "null");
     if (!s || !correos.includes(s.email)) continue;
-    for (const x of s.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, origen: s.origen, ref: s.ref }, ahora());
+    for (const x of s.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, tipo: x.tipo, origen: s.origen, ref: s.ref }, ahora());
     await env.DB.delete(k.name);
     await env.DB.put("pago:" + s.ref, u.id);
     cambios = true;
@@ -230,7 +293,7 @@ async function correoKofi(req, env, ctx, id) {
   u.kofiEmail = email;
   if (email) await env.DB.put("email:" + email, id);
   await guardar(env, u);
-  return json(vista(await reclamar(env, ctx, u), env));
+  return json(await conCuadros(env, vista(await reclamar(env, ctx, u), env)));
 }
 
 async function webhookKofi(req, env, ctx) {
@@ -247,7 +310,7 @@ async function webhookKofi(req, env, ctx) {
   if (await env.DB.get("pago:" + ref)) return json({ ok: true, repetido: true });
   const pases = L.pasesDeKofi(d, C.PASES);
   if (!pases.length) { console.log("kofi: sin pase del catálogo (" + (d.shop_items || []).map(i => i.direct_link_code).join(",") + ")"); await env.DB.put("pago:" + ref, "sin-pase"); return json({ ok: true, ignorado: true }); }
-  const resumen = { ref, origen: "kofi", de: d.from_name || "", email: (d.email || "").toLowerCase(), mensaje: L.limpiarTexto(d.message, 200), importe: `${d.amount} ${d.currency}`, fecha: ahora(), pases: pases.map(x => ({ id: x.pase.id, rango: x.pase.rango, dias: x.pase.dias * x.cantidad })) };
+  const resumen = { ref, origen: "kofi", de: d.from_name || "", email: (d.email || "").toLowerCase(), mensaje: L.limpiarTexto(d.message, 200), importe: `${d.amount} ${d.currency}`, fecha: ahora(), pases: pases.map(x => ({ id: x.pase.id, rango: x.pase.rango, tipo: x.pase.tipo, dias: x.pase.dias * x.cantidad })) };
 
   const codigo = L.codigoEn(d.message);
   const id = (codigo && await env.DB.get("codigo:" + codigo)) || (resumen.email && await env.DB.get("email:" + resumen.email));
@@ -261,7 +324,7 @@ async function webhookKofi(req, env, ctx) {
 async function aplicarPago(env, id, resumen) {
   const u = await usuario(env, id);
   if (!u) return false;
-  for (const x of resumen.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, origen: resumen.origen, ref: resumen.ref }, ahora());
+  for (const x of resumen.pases) L.agregarPase(u, { rango: x.rango || C.RANGO_VENTA, dias: x.dias, tipo: x.tipo, origen: resumen.origen, ref: resumen.ref }, ahora());
   await guardar(env, u);
   return true;
 }
@@ -324,7 +387,7 @@ async function admin(req, env, ctx, p) {
     for (const k of (await env.DB.list({ prefix: "sinasignar:" })).keys) sin.push(JSON.parse(await env.DB.get(k.name)));
     return json({
       ahora: t, rangos: C.RANGOS_ADMIN,
-      usuarios: us.map(u => ({ id: u.id, discord: u.discord, avatar: u.avatar, vrchat: u.vrchat || "", email: u.email || "", codigo: u.codigo, patreon: !!u.patreonId, logo: u.logo?.estado || null, pases: L.activos(u, t) }))
+      usuarios: us.map(u => ({ id: u.id, discord: u.discord, avatar: u.avatar, vrchat: u.vrchat || "", email: u.email || "", codigo: u.codigo, patreon: !!u.patreonId, logo: u.logo?.estado || null, posters: (u.posters || []).length, titulo: u.titulo || "", pases: L.activos(u, t) }))
         .sort((a, b) => b.pases.length - a.pases.length || (a.vrchat || a.discord).localeCompare(b.vrchat || b.discord)),
       sinAsignar: sin.sort((a, b) => b.fecha - a.fecha),
     });
@@ -344,9 +407,14 @@ async function admin(req, env, ctx, p) {
   const u = b.id ? await usuario(env, String(b.id)) : null;
 
   if (p === "/api/admin/pase") {
-    const dias = Number(b.dias);
-    if (!u || !C.RANGOS_ADMIN.includes(b.rango) || !(dias > 0 && dias <= 3650)) return json({ error: "Datos no válidos" }, 400);
-    L.agregarPase(u, { rango: b.rango, dias, origen: "admin", ref: "admin:" + t }, t);
+    const dias = L.duracionDias(b.dias), anio = b.rango === "VIP 1 año";
+    if (!u || !C.RANGOS_ADMIN.includes(b.rango) || !dias) return json({ error: "Datos no válidos. Tiempo: 30, 60, 2m (meses), 2s (semanas), 1a (año), 12h" }, 400);
+    L.agregarPase(u, { rango: anio ? "VIP+" : b.rango, dias, tipo: anio ? "anio" : undefined, origen: "admin", ref: "admin:" + t }, t);
+    await guardar(env, u);
+  } else if (p === "/api/admin/posters") {
+    if (!u) return json({ error: "No existe" }, 404);
+    for (const x of u.posters || []) await env.DB.delete(`poster:${u.id}:${x.n}`);
+    u.posters = [];
     await guardar(env, u);
   } else if (p === "/api/admin/quitar") {
     if (!u) return json({ error: "No existe" }, 404);

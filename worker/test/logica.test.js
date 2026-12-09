@@ -78,3 +78,43 @@ test("huecos de logos: estables, reusa libres y reescribe si cambia el logo", ()
   assert.equal(L.construirLogos(r.huecos), "0\tNc\tMc\n1\tNb\tMb\n");
   assert.equal(L.asignarHuecos([], [e("a"), e("b")], 1).huecos.length, 1);
 });
+
+test("duración escrita por el admin", () => {
+  assert.equal(L.duracionDias("30"), 30);
+  assert.equal(L.duracionDias("60 días"), 60);
+  assert.equal(L.duracionDias("2m"), 60);
+  assert.equal(L.duracionDias("2 meses"), 60);
+  assert.equal(L.duracionDias("1a"), 365);
+  assert.equal(L.duracionDias("2s"), 14);
+  assert.equal(L.duracionDias("12h"), 0.5);
+  assert.equal(L.duracionDias("0"), null);
+  assert.equal(L.duracionDias("abc"), null);
+  assert.equal(L.duracionDias("20a"), null);
+});
+
+test("título propio y pósters del VIP 1 año", () => {
+  const T = 1_000_000;
+  const u = { vrchat: "Ana", titulo: "REINA", pases: [] };
+  assert.equal(L.cupoPosters(u, T, ["VIP+"], 2), 0);
+  L.agregarPase(u, { rango: "VIP+", dias: 30, origen: "x", ref: "a" }, T);
+  assert.equal(L.cupoPosters(u, T, ["VIP+"], 2), 1);
+  assert.ok(!L.construirLista([u], T).includes("Titulo"));
+  L.agregarPase(u, { rango: "VIP+", dias: 365, origen: "x", ref: "b", tipo: "anio" }, T);
+  assert.equal(L.cupoPosters(u, T, ["VIP+"], 2), 2);
+  assert.ok(L.construirLista([u], T).includes("Titulo: Ana = REINA\n"));
+  assert.equal(L.limpiarTitulo(" reina  de la noche ", 18), "REINA DE LA NOCHE");
+  assert.equal(L.limpiarTitulo("a,b", 18), null);
+  assert.equal(L.limpiarTitulo("x".repeat(19), 18), null);
+});
+
+test("cuadros numerados: cada foto en su número, reescribe solo lo cambiado", () => {
+  const e = (id, slot, archivo = "1") => ({ id, slot, archivo, vrchat: id, marca: id });
+  let r = L.huecosFijos([], [e("a", 2), e("b", 0)], 4);
+  assert.deepEqual(r.huecos.map(h => h && h.id), ["b", null, "a", null]);
+  assert.deepEqual(r.cambiados, [0, 2]);
+  r = L.huecosFijos(r.huecos, [e("a", 2, "2"), e("b", 0), e("c", 0)], 4); // c no puede quitarle el 0 a b
+  assert.deepEqual(r.huecos.map(h => h && h.id), ["b", null, "a", null]);
+  assert.deepEqual(r.cambiados, [2]);
+  const u = { posters: [{ n: 5 }, { n: 1 }], pases: [{ rango: "VIP+", hasta: 2e9 }] };
+  assert.deepEqual(L.postersValidos(u, 1e9, ["VIP+"], 2).map(x => x.n), [5]);
+});
