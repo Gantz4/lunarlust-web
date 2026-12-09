@@ -58,10 +58,13 @@
         </form>
       </div>
       <div class="tarjeta">
-        <h3>2 · Tu código de compra</h3>
-        <p class="suave">Pégalo en el mensaje al pagar en Ko-fi para que el pase llegue a tu cuenta.</p>
-        <div class="fila" style="margin:14px 0"><span class="codigo" id="codigo"></span><button class="btn peque" id="copiar">Copiar</button></div>
-        <p class="suave" style="font-size:13px">Si olvidas ponerlo, lo enlazamos por el correo de tu Discord o lo asigna un admin.</p>
+        <h3>2 · Tu correo de Ko-fi</h3>
+        <p class="suave">El pase llega por el <b>correo con el que pagas en Ko-fi</b>. Si es el mismo que el de tu Discord no hace falta nada; si es otro, escríbelo aquí (vale antes o después de pagar).</p>
+        <form id="form-kofi" class="fila" style="margin-top:12px">
+          <input id="kofi-email" type="email" placeholder="correo usado en Ko-fi" autocomplete="email">
+          <button class="btn" type="submit">Guardar</button>
+        </form>
+        <p class="suave" style="font-size:13px;margin-top:12px">¿No te llega? Escríbenos por Discord con tu código <span class="codigo" id="codigo" style="font-size:16px"></span> <button class="btn peque" id="copiar" type="button">Copiar</button></p>
       </div>
     </div>
 

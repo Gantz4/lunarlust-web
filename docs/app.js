@@ -65,7 +65,7 @@ function tarjetasPases(cat, conCodigo) {
     h("div", { class: "precio degradado" }, p.precio),
     h("div", { class: "suave" }, `${p.dias} ${p.dias === 1 ? "día" : "días"} de ${cat.rango}`),
     h("a", { class: "btn" + (p.id === destacado ? " lleno" : ""), href: p.url, target: "_blank", rel: "noopener",
-      onclick: conCodigo ? () => navigator.clipboard?.writeText(conCodigo).then(() => aviso("Código " + conCodigo + " copiado: pégalo en el mensaje de Ko-fi", true)) : null }, "Comprar en Ko-fi"),
+      onclick: conCodigo ? () => aviso("Paga con el correo de tu Discord o con el que pusiste en \"Tu correo de Ko-fi\". Luego recarga esta página.", true) : null }, "Comprar en Ko-fi"),
   ));
   if (cat.patreon) tarjetas.push(h("div", { class: "tarjeta pase" },
     h("h3", {}, cat.patreon.nombre),
@@ -105,6 +105,12 @@ async function cuenta() {
   tarjetasPases(await catalogo(), yo.codigo);
 
   $("#salir").onclick = () => { token.borrar(); location.reload(); };
+  $("#form-kofi").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const antes = yo.pases.length;
+    try { yo = await post("/api/me/kofi", { email: $("#kofi-email").value }); pintarCuenta(yo); aviso(yo.pases.length > antes ? "¡Pago encontrado! Tu pase ya está activo." : "Guardado. Los pagos con ese correo llegarán a tu cuenta.", true); }
+    catch (e) { aviso(e.message); }
+  };
   $("#copiar").onclick = () => navigator.clipboard.writeText(yo.codigo).then(() => aviso("Código copiado", true));
   $("#form-datos").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -131,6 +137,7 @@ function pintarCuenta(yo) {
   $("#nombre-discord").textContent = yo.discord;
   $("#vrchat").value = yo.vrchat;
   $("#marca").value = yo.marca;
+  $("#kofi-email").value = yo.kofiEmail || "";
   $("#codigo").textContent = yo.codigo;
   $("#enlace-admin").classList.toggle("oculto", !yo.admin);
   const tiene = yo.pases.length > 0;

@@ -37,7 +37,8 @@ async function rutas(req, env, ctx, url) {
   const yo = await sesion(req, env);
   if (p.startsWith("/api/me")) {
     if (!yo) return json({ error: "Inicia sesión" }, 401);
-    if (m === "GET" && p === "/api/me") return json(vista(await usuario(env, yo.id), env));
+    if (m === "GET" && p === "/api/me") return json(vista(await reclamar(env, ctx, await usuario(env, yo.id)), env));
+    if (m === "POST" && p === "/api/me/kofi") return correoKofi(req, env, ctx, yo.id);
     if (m === "POST" && p === "/api/me/datos") return guardarDatos(req, env, ctx, yo.id);
     if (m === "POST" && p === "/api/me/logo") return subirLogo(req, env, yo.id);
     if (m === "POST" && p === "/api/me/patreon") return loginPatreon(env, yo.id);
@@ -100,7 +101,7 @@ function catalogo() {
 function vista(u, env) {
   const t = ahora();
   return {
-    id: u.id, discord: u.discord, avatar: u.avatar, vrchat: u.vrchat || "", marca: u.marca || "", codigo: u.codigo,
+    id: u.id, discord: u.discord, avatar: u.avatar, vrchat: u.vrchat || "", marca: u.marca || "", codigo: u.codigo, kofiEmail: u.kofiEmail || "",
     patreon: !!u.patreonId, admin: esAdmin(env, u.id), logo: u.logo ? { estado: u.logo.estado, archivo: u.logo.archivo || null } : null,
     pases: L.activos(u, t).map(p => ({ rango: p.rango, desde: p.desde, hasta: p.hasta, origen: p.origen })), ahora: t,
   };
@@ -147,6 +148,7 @@ async function vueltaDiscord(env, url) {
     await env.DB.put("email:" + email, u.id);
   }
   await guardar(env, u);
+  await reclamar(env, null, u);
   const token = await firmar({ id: u.id, exp: ahora() + SESION_DIAS * L.DIA }, env.SESSION_SECRET);
   return ir(env.SITE_URL + "/cuenta.html#sesion=" + token);
 }
@@ -178,6 +180,39 @@ async function subirLogo(req, env, id) {
 }
 
 /* ------------------------------------------------------------ Ko-fi */
+
+// La tienda de Ko-fi no tiene campo de mensaje: el pago se enlaza por correo. Si alguien pagó antes de
+// crear su cuenta (o con otro correo que luego apunta aquí), al entrar se le asignan sus pagos pendientes.
+async function reclamar(env, ctx, u) {
+  const correos = [u.email, u.kofiEmail].filter(Boolean);
+  if (!correos.length) return u;
+  let cambios = false;
+  for (const k of (await env.DB.list({ prefix: "sinasignar:" })).keys) {
+    const s = JSON.parse((await env.DB.get(k.name)) || "null");
+    if (!s || !correos.includes(s.email)) continue;
+    for (const x of s.pases) L.agregarPase(u, { rango: C.RANGO_VENTA, dias: x.dias, origen: s.origen, ref: s.ref }, ahora());
+    await env.DB.delete(k.name);
+    await env.DB.put("pago:" + s.ref, u.id);
+    cambios = true;
+  }
+  if (cambios) { await guardar(env, u); if (ctx) publicarLuego(env, ctx); else await publicar(env); }
+  return u;
+}
+
+async function correoKofi(req, env, ctx, id) {
+  const b = await cuerpo(req), u = await usuario(env, id);
+  const email = String(b.email || "").trim().toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Correo no válido" }, 400);
+  if (email) {
+    const otro = await env.DB.get("email:" + email);
+    if (otro && otro !== id) return json({ error: "Ese correo ya está en otra cuenta. Escríbenos por Discord." }, 409);
+  }
+  if (u.kofiEmail && u.kofiEmail !== u.email && u.kofiEmail !== email) await env.DB.delete("email:" + u.kofiEmail);
+  u.kofiEmail = email;
+  if (email) await env.DB.put("email:" + email, id);
+  await guardar(env, u);
+  return json(vista(await reclamar(env, ctx, u), env));
+}
 
 async function webhookKofi(req, env, ctx) {
   const form = await req.formData();
