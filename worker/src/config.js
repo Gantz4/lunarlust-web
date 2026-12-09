@@ -12,6 +12,7 @@ export const RANGOS = [
       "Permisos de Owner en las instancias que tú abras: VIP, bar, zonas cerradas y cabina del DJ",
       "Controla el reproductor de vídeos, el candado y qué suena en el club",
       "Moderación en tu instancia: cárcel, congelar, silenciar, traer y mandar a un punto",
+      "Da rangos de staff (Staff, Mod, DJ, Seguridad, Bartender, Host…) mientras dure tu pase; los de pago (VIP, VIP+, Partner) no",
       "Tu logo en las pantallas del club (PRESENTADO POR) mientras estás en la instancia",
       "Etiqueta dorada GERENTE · en instancias de otros eres VIP",
       "Tu foto en la Galería VIP",

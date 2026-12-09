@@ -1,6 +1,6 @@
 :root {
   --fondo: #07060f; --panel: rgba(18, 14, 38, .62); --borde: rgba(0, 240, 255, .22);
-  --cian: #00f0ff; --magenta: #ff2bd6; --oro: #ffc23d; --texto: #e8f7ff; --suave: #8b91b5;
+  --cian: #00f0ff; --magenta: #ff2bd6; --oro: #ffc23d; --texto: #e8f7ff; --suave: #c4c9e8;
   --radio: 18px; --sombra: 0 20px 60px rgba(0, 0, 0, .45);
   font-family: ui-sans-serif, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
@@ -112,3 +112,10 @@ th { color: var(--suave); font-size: 12px; letter-spacing: .1em; text-transform:
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #120e26; border: 1px solid var(--cian); padding: 12px 20px; border-radius: 12px; box-shadow: var(--sombra); z-index: 50; }
 .grupo-rango { margin-bottom: 36px; } .grupo-rango > h3 { font-size: 26px; margin-bottom: 6px; } .grupo-rango > .lista { margin: 0 0 16px; font-size: 14px; }
 .rejilla-cuadros { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .cuadro .numero { font-size: 26px; font-weight: 800; } .cuadro.ocupado { opacity: .5; } .cuadro.tuyo { border-color: var(--oro, #ffc23d); }
+.pestanas { display: flex; justify-content: center; gap: 8px; margin: 0 auto 30px; padding: 6px; width: fit-content; max-width: 100%; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--borde); border-radius: 999px; }
+.pestana { font: inherit; font-weight: 800; font-size: 15px; letter-spacing: .03em; color: var(--texto); background: transparent; border: 0; padding: 11px 26px; border-radius: 999px; cursor: pointer; }
+.pestana:hover { background: rgba(255, 255, 255, .06); }
+.pestana[aria-selected="true"] { background: linear-gradient(92deg, var(--cian), var(--magenta)); color: #07060f; }
+.pestana:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+.rangos { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; }
+.rangos .pase { display: flex; flex-direction: column; } .rangos .pase .lista { margin: 16px 0 0; font-size: 14px; flex: 1; } .rangos .pase h3 { font-size: 22px; }

@@ -69,7 +69,29 @@ function tarjetasPases(cat, conCodigo) {
           onclick: conCodigo ? () => aviso("Paga con el correo de tu Discord o con el que pusiste en \"Tu correo de Ko-fi\". Luego recarga esta página.", true) : null }, "Comprar en Ko-fi"),
       ))));
   });
-  caja.replaceChildren(...grupos);
+  // Dos pestañas: primero VIP (una tarjeta por rango, de más barato a más caro) y luego los pases de Gerente.
+  const esGerente = cat.rangos.map(r => r.rango === "Gerente");
+  const precio = (p) => parseFloat(String(p.precio).replace(/[^0-9.]/g, "")) || 0;
+  const vip = cat.rangos.filter((_, i) => !esGerente[i]).flatMap(r => r.pases.map(p => ({ r, p }))).sort((x, y) => precio(x.p) - precio(y.p));
+  const tarjetasVip = vip.length ? [h("div", { class: "rejilla-tarjetas rangos" }, ...vip.map(({ r, p }) => h("div", { class: "tarjeta pase" },
+    h("h3", { class: "degradado" }, r.rango),
+    h("div", { class: "precio" }, p.precio),
+    h("div", { class: "suave" }, p.dias >= 365 ? "1 año" : `${p.dias} días`),
+    h("ul", { class: "lista" }, ...r.beneficios.map(b => h("li", {}, b))),
+    h("a", { class: "btn", href: p.url, target: "_blank", rel: "noopener",
+      onclick: conCodigo ? () => aviso("Paga con el correo de tu Discord o con el que pusiste en \"Tu correo de Ko-fi\". Luego recarga esta página.", true) : null }, "Comprar en Ko-fi"))))] : [];
+  const pestanas = [
+    { nombre: "VIP y Partner", grupos: tarjetasVip },
+    { nombre: "Pases Gerente", grupos: grupos.filter((_, i) => esGerente[i]) },
+  ].filter(p => p.grupos.length);
+  const paneles = pestanas.map(p => h("div", { class: "panel-pestana", role: "tabpanel" }, ...p.grupos));
+  const botones = pestanas.map((p, i) => h("button", { type: "button", class: "pestana", role: "tab", onclick: () => elegir(i) }, p.nombre));
+  function elegir(i) {
+    botones.forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+    paneles.forEach((pn, k) => pn.classList.toggle("oculto", k !== i));
+  }
+  elegir(0);
+  caja.replaceChildren(h("div", { class: "pestanas", role: "tablist" }, ...botones), ...paneles);
 }
 
 /* ------------------------------------------------------------ portada */
