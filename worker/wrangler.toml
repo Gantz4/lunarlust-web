@@ -1,0 +1,25 @@
+# LunarLust · Worker de Cloudflare (login con Discord, pagos de Ko-fi y Patreon, panel de admin).
+# Rellena lo marcado con TU_ y sigue LEEME.md. Las claves secretas van con  npx wrangler secret put NOMBRE.
+name = "lunarlust-web"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[kv_namespaces]]
+binding = "DB"
+id = "TU_ID_DE_KV"
+
+[triggers]
+crons = ["17 * * * *"] # cada hora limpia pases caducados de la lista pública
+
+[vars]
+SITE_URL = "https://gantz4.github.io/lunarlust-web"
+WORKER_URL = "https://lunarlust-web.TU_SUBDOMINIO.workers.dev"
+GITHUB_REPO = "Gantz4/lunarlust-web"
+GITHUB_BRANCH = "main"
+DISCORD_CLIENT_ID = "TU_CLIENT_ID_DISCORD"
+PATREON_CLIENT_ID = "TU_CLIENT_ID_PATREON"
+ADMINS = "TU_ID_DE_DISCORD"   # ids de Discord separados por comas
+
+# Secretos (no van aquí):
+# DISCORD_CLIENT_SECRET, SESSION_SECRET, KOFI_TOKEN, PATREON_CLIENT_SECRET, PATREON_WEBHOOK_SECRET, GITHUB_TOKEN

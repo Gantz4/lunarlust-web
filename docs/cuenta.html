@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi cuenta · LunarLust</title>
+<meta name="description" content="Pases para LunarLust Club en VRChat: hazte Gerente por días o con Patreon.">
+<meta name="theme-color" content="#07060f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox=%220 0 32 32%22 aria-hidden=%22true%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 x2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2300f0ff%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff2bd6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill=%22url(%23g)%22 d=%22M20.5 3.2A13 13 0 1 0 28.8 22 10.5 10.5 0 0 1 20.5 3.2Z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+<script src="config.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body data-pagina="cuenta">
+<div class="aurora"><i></i><i></i><i></i></div><div class="rejilla"></div>
+<header class="barra"><div class="dentro">
+  <a class="marca" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#00f0ff"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient></defs><path fill="url(#g)" d="M20.5 3.2A13 13 0 1 0 28.8 22 10.5 10.5 0 0 1 20.5 3.2Z"/></svg> LUNARLUST</a>
+  <nav>
+    <a href="index.html#pases">Pases</a>
+    <a href="index.html#como">Cómo funciona</a>
+    <a href="index.html#patrocinadores">Patrocinadores</a>
+    <a href="admin.html" id="enlace-admin" class="oculto">Admin</a>
+    <a class="btn peque" href="cuenta.html" id="enlace-cuenta">Mi cuenta</a>
+  </nav>
+</div></header>
+<main>
+  <section id="sin-sesion" class="oculto">
+    <div class="tarjeta brilla centro" style="max-width:520px;margin:40px auto">
+      <span class="etiqueta">MI CUENTA</span>
+      <h2>Entra para ver <span class="degradado">tus pases</span></h2>
+      <p class="suave">Usamos Discord solo para saber quién eres. No publicamos nada en tu nombre.</p>
+      <a class="btn discord" id="boton-discord" href="#">Entrar con Discord</a>
+    </div>
+  </section>
+
+  <section id="con-sesion" class="oculto">
+    <div class="tarjeta brilla perfil">
+      <img class="avatar" id="avatar" alt="">
+      <div style="flex:1;min-width:200px">
+        <div class="suave" style="font-size:13px">Hola</div>
+        <h2 id="nombre-discord" style="margin:0"></h2>
+        <div id="estado-rango" style="margin-top:6px"></div>
+      </div>
+      <button class="btn peque magenta" id="salir">Cerrar sesión</button>
+    </div>
+    <div id="mensaje"></div>
+
+    <div class="dos">
+      <div class="tarjeta">
+        <h3>1 · Tu nombre en VRChat</h3>
+        <p class="suave">Escríbelo exactamente igual que en el juego (mayúsculas y símbolos incluidos).</p>
+        <form id="form-datos">
+          <label for="vrchat">Nombre de VRChat</label>
+          <input id="vrchat" maxlength="32" autocomplete="off" required>
+          <label for="marca">Nombre de tu marca o grupo (opcional, para el muro)</label>
+          <input id="marca" maxlength="40" autocomplete="off">
+          <div style="margin-top:16px"><button class="btn" type="submit">Guardar</button></div>
+        </form>
+      </div>
+      <div class="tarjeta">
+        <h3>2 · Tu código de compra</h3>
+        <p class="suave">Pégalo en el mensaje al pagar en Ko-fi para que el pase llegue a tu cuenta.</p>
+        <div class="fila" style="margin:14px 0"><span class="codigo" id="codigo"></span><button class="btn peque" id="copiar">Copiar</button></div>
+        <p class="suave" style="font-size:13px">Si olvidas ponerlo, lo enlazamos por el correo de tu Discord o lo asigna un admin.</p>
+      </div>
+    </div>
+
+    <div class="tarjeta" style="margin-top:18px">
+      <h3>Tus pases activos</h3>
+      <div id="pases-activos"></div>
+    </div>
+
+    <div style="margin-top:18px">
+      <h3>3 · Compra o renueva</h3>
+      <div class="rejilla-tarjetas" id="lista-pases"></div>
+    </div>
+
+    <div class="dos">
+      <div class="tarjeta">
+        <h3>Patreon</h3>
+        <p class="suave">Vincula tu cuenta de Patreon: mientras seas mecenas activo serás Gerente.</p>
+        <div id="patreon-estado" style="margin:10px 0"></div>
+        <button class="btn magenta" id="vincular-patreon">Vincular Patreon</button>
+      </div>
+      <div class="tarjeta">
+        <h3>Tu logo</h3>
+        <p class="suave">PNG, JPG o WEBP. Se ajusta a 512 px. Lo revisamos antes de publicarlo.</p>
+        <div class="fila" style="margin-top:12px">
+          <img class="vista-logo oculto" id="vista-logo" alt="Tu logo">
+          <div>
+            <div id="logo-estado" style="margin-bottom:10px"></div>
+            <input type="file" id="archivo-logo" accept="image/png,image/jpeg,image/webp">
+            <button class="btn" id="subir-logo" style="margin-top:10px" disabled>Enviar logo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>LunarLust Club · mundo de VRChat · Los pases dan un rango dentro del mundo, no son productos de VRChat.<br>¿Problemas con un pago? Escríbenos por Discord con tu código LL.</footer>
+</body>
+</html>
