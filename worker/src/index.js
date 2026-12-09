@@ -182,12 +182,17 @@ async function subirLogo(req, env, id) {
 async function webhookKofi(req, env, ctx) {
   const form = await req.formData();
   let d;
-  try { d = JSON.parse(form.get("data")); } catch { return json({ error: "datos" }, 400); }
-  if (!env.KOFI_TOKEN || d.verification_token !== env.KOFI_TOKEN) return json({ error: "token" }, 401);
+  try { d = JSON.parse(form.get("data")); } catch { console.warn("kofi: sin campo data válido"); return json({ error: "datos" }, 400); }
+  // trim: el token pegado en la terminal puede traer espacios o un salto de línea
+  if (!env.KOFI_TOKEN || String(d.verification_token || "").trim() !== env.KOFI_TOKEN.trim()) {
+    console.warn("kofi: token no coincide (largo recibido " + String(d.verification_token || "").length + ", guardado " + (env.KOFI_TOKEN || "").length + ")");
+    return json({ error: "token" }, 401);
+  }
+  console.log("kofi: " + d.type + " recibido");
   const ref = "kofi:" + d.kofi_transaction_id;
   if (await env.DB.get("pago:" + ref)) return json({ ok: true, repetido: true });
   const pases = L.pasesDeKofi(d, C.PASES);
-  if (!pases.length) { await env.DB.put("pago:" + ref, "sin-pase"); return json({ ok: true, ignorado: true }); }
+  if (!pases.length) { console.log("kofi: sin pase del catálogo (" + (d.shop_items || []).map(i => i.direct_link_code).join(",") + ")"); await env.DB.put("pago:" + ref, "sin-pase"); return json({ ok: true, ignorado: true }); }
   const resumen = { ref, origen: "kofi", de: d.from_name || "", email: (d.email || "").toLowerCase(), mensaje: L.limpiarTexto(d.message, 200), importe: `${d.amount} ${d.currency}`, fecha: ahora(), pases: pases.map(x => ({ id: x.pase.id, dias: x.pase.dias * x.cantidad })) };
 
   const codigo = L.codigoEn(d.message);
